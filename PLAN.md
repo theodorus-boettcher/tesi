@@ -22,7 +22,8 @@ tesi/
 ├── evaluation/                 # Our metrics, comparison, visualization
 ├── mvtec_ad_evaluation/        # Official MVTec evaluation toolkit (untouched)
 ├── scripts/                    # train.py, evaluate.py, compare_models.py
-│   └── evaluate_mvtec.py       # NEW — adapter: model → .tiff maps → MVTec toolkit
+│   ├── evaluate_mvtec.py       # NEW — adapter: model → .tiff maps → MVTec toolkit
+│   └── benchmark.py            # NEW — computational cost profiling
 ├── notebooks/                  # Colab training notebook
 ├── tests/                      # Unit tests
 │
@@ -87,7 +88,26 @@ tesi/
 - [ ] GPU support via nvidia-container-toolkit
 - [ ] Environment variables for config (confidence threshold, cache size, port)
 
-### Phase 5 — MVTec Official Evaluation Integration
+### Phase 5 — Computational Cost Benchmarking
+
+- [ ] Write `scripts/benchmark.py` — profiles both models on the same hardware
+- [ ] **Training cost** (logged automatically during training):
+  - Total training time
+  - Time per epoch
+  - Peak GPU memory usage
+- [ ] **Inference cost** (measured by benchmark script):
+  - Latency per image (ms) — averaged over N runs, with warmup
+  - Throughput (images/sec)
+  - Peak GPU memory during inference
+  - FLOPs (floating point operations per forward pass)
+- [ ] **Model size**:
+  - Total parameters
+  - Trainable parameters
+  - Checkpoint file size on disk
+- [ ] Output: `benchmark_results.json` + comparison table in the notebook
+- [ ] Include router model in the benchmark (to show full pipeline cost)
+
+### Phase 6 — MVTec Official Evaluation Integration
 
 - [ ] Keep `mvtec_ad_evaluation/` as-is (official code, don't modify)
 - [ ] Write `scripts/evaluate_mvtec.py` — adapter script that:
@@ -101,15 +121,16 @@ tesi/
   - **Segmentation metrics** (ours): IoU, Dice, F1, Precision, Recall — measures quality at a fixed threshold
   - **Anomaly detection metrics** (MVTec official): AU-PRO, AU-ROC — measures ranking quality across all thresholds
 
-### Phase 6 — Colab Notebook Update
+### Phase 7 — Colab Notebook Update
 
 - [ ] Update `train_colab.ipynb` with all bug fixes applied
 - [ ] Add cells for training the router classifier
 - [ ] Add cells for training on multiple categories (loop)
 - [ ] Add cells for MVTec official evaluation
+- [ ] Add cells for computational cost benchmarking
 - [ ] Ensure results are saved to Google Drive
 
-### Phase 7 — Cleanup & Documentation
+### Phase 8 — Cleanup & Documentation
 
 - [ ] Remove: `ARCHITECTURE.md`, `GETTING_STARTED.md`, `setup.py` (replaced by Docker)
 - [ ] Update `README.md` — project overview, how to train, how to deploy
