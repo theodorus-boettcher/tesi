@@ -1,0 +1,123 @@
+# Project Plan
+
+## Goal
+
+Build a defect inspection system that:
+1. Classifies which product is in the image (router)
+2. Runs the appropriate defect segmentation model
+3. Returns defect mask + metadata
+4. Is containerized with Docker for deployment
+
+---
+
+## Final Folder Structure
+
+```
+tesi/
+├── configs/                    # YAML configs for training
+├── data/                       # Dataset loading & preprocessing
+├── models/                     # SegFormer, HRNet+OCR architectures
+├── training/                   # Training loop, losses, logging
+├── evaluation/                 # Metrics, comparison, visualization
+├── scripts/                    # train.py, evaluate.py, compare_models.py
+├── notebooks/                  # Colab training notebook
+├── tests/                      # Unit tests
+│
+├── router/                     # NEW — Category classifier
+│   ├── classifier.py           # ResNet/MobileNet classifier
+│   ├── train_router.py         # Train the classifier
+│   └── inference.py            # Prediction + confidence
+│
+├── pipeline/                   # NEW — Inference pipeline
+│   ├── inspector.py            # Orchestrates router → segmentation
+│   └── model_manager.py        # Lazy loading + LRU cache for models
+│
+├── api/                        # NEW — FastAPI service
+│   ├── main.py                 # App entrypoint
+│   ├── routes.py               # POST /inspect, GET /health, etc.
+│   └── schemas.py              # Request/response models
+│
+├── docker/                     # NEW — Docker files
+│   ├── Dockerfile              # Single inference container
+│   └── docker-compose.yml      # Full stack
+│
+├── PLAN.md
+├── README.md
+├── requirements.txt
+├── .gitignore
+└── LICENSE
+```
+
+---
+
+## Phases
+
+### Phase 1 — Router (Category Classifier)
+
+- [ ] Train a lightweight classifier (ResNet-18 or MobileNetV3) on MVTec categories
+- [ ] Uses `train/good/` images from each category (normal images only — plenty of data)
+- [ ] 15-class classification: bottle, cable, capsule, ..., zipper
+- [ ] Output: predicted category + confidence score
+- [ ] Reject below confidence threshold (flag as "unknown")
+- [ ] Save trained router checkpoint
+
+### Phase 2 — Pipeline (Inspector)
+
+- [ ] `model_manager.py` — loads segmentation checkpoints on demand, LRU cache to limit GPU memory
+- [ ] `inspector.py` — full pipeline: receive image → router classifies → load correct segmentation model → run inference → return result
+- [ ] Handles edge cases: unknown category, low confidence, missing model checkpoint
+- [ ] Returns: category, confidence, defect mask, defect area percentage
+
+### Phase 3 — API (FastAPI)
+
+- [ ] `POST /inspect` — upload image, get back classification + defect mask
+- [ ] `POST /inspect?category=bottle` — skip router, specify category manually
+- [ ] `GET /health` — health check
+- [ ] `GET /models` — list available models and their status (loaded/unloaded)
+- [ ] JSON responses with base64-encoded mask or downloadable PNG
+
+### Phase 4 — Docker
+
+- [ ] Single `Dockerfile` for the inference service (API + router + segmentation models)
+- [ ] `docker-compose.yml` for easy startup
+- [ ] Models mounted as a volume (`/models/`) — checkpoints not baked into image
+- [ ] GPU support via nvidia-container-toolkit
+- [ ] Environment variables for config (confidence threshold, cache size, port)
+
+### Phase 5 — Colab Notebook Update
+
+- [ ] Update `train_colab.ipynb` with all bug fixes applied
+- [ ] Add cells for training the router classifier
+- [ ] Add cells for training on multiple categories (loop)
+- [ ] Ensure results are saved to Google Drive
+
+### Phase 6 — Cleanup & Documentation
+
+- [ ] Remove: `ARCHITECTURE.md`, `GETTING_STARTED.md`, `setup.py` (replaced by Docker)
+- [ ] Update `README.md` — project overview, how to train, how to deploy
+- [ ] Update `requirements.txt` — add fastapi, uvicorn, etc.
+- [ ] Final git commit with clean structure
+
+---
+
+## Key Design Decisions
+
+| Decision | Choice | Reason |
+|---|---|---|
+| Router model | MobileNetV3-Small | Fast, lightweight, 15 classes is trivial |
+| Segmentation model | SegFormer-B2 (winner) or HRNet+OCR | Based on comparison results |
+| Model loading | Lazy + LRU cache | Can't fit 15 models in GPU at once |
+| API framework | FastAPI | Async, auto-docs, lightweight |
+| Containerization | Single container | Simpler for thesis, one GPU |
+| Confidence threshold | 0.8 default (configurable) | Reject ambiguous classifications |
+
+---
+
+## What Already Works
+
+- [x] SegFormer and HRNet+OCR model implementations
+- [x] Training pipeline with early stopping, checkpointing, logging
+- [x] Evaluation script with metrics (IoU, Dice, F1, Precision, Recall)
+- [x] Model comparison and statistical testing
+- [x] Colab notebook for cloud training
+- [x] Git repository initialized
