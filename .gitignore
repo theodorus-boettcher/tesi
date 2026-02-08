@@ -14,21 +14,7 @@ pretrained/
 *.pth
 
 # Datasets (large binary files)
-bottle/
-cable/
-capsule/
-carpet/
-grid/
-hazelnut/
-leather/
-metal_nut/
-pill/
-screw/
-tile/
-toothbrush/
-transistor/
-wood/
-zipper/
+mvtec_ad/
 data/mvtec_anomaly_detection/
 
 # Generated splits
@@ -37,7 +23,6 @@ splits/
 # OS files
 .DS_Store
 Thumbs.db
-nul
 
 # IDE files
 .vscode/
