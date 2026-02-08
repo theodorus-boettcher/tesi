@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:www.mvtec.com)",
+      "Bash(dir /a \"C:\\Users\\theob\\Desktop\\tesi\")",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "Bash(cat:*)",
+      "Bash(python -m py_compile:*)",
+      "Bash(python3:*)",
+      "Bash(py -m py_compile:*)",
+      "Bash(tree:*)",
+      "Bash(del \"C:\\\\Users\\\\theob\\\\Desktop\\\\tesi\\\\nul\")",
+      "Bash(git init:*)",
+      "Bash(git add:*)"
+    ]
+  }
+}

@@ -1,0 +1,46 @@
+# SegFormer configuration for MVTec Bottle defect segmentation
+
+model:
+  type: segformer
+  variant: b2                    # B2 is a good balance of speed/accuracy (B5 for best results)
+  num_classes: 2                 # Binary: background vs defect
+  pretrained: true
+
+data:
+  train_split: splits/bottle/train.json
+  val_split: splits/bottle/val.json
+  test_split: splits/bottle/test.json
+  batch_size: 8
+  num_workers: 4
+  target_size: [512, 512]
+
+training:
+  max_epochs: 100
+  eval_interval: 1
+  save_interval: 10
+  early_stopping_patience: 20
+  gradient_accumulation_steps: 1
+  mixed_precision: true
+
+  optimizer:
+    type: adamw
+    lr: 0.00006
+    weight_decay: 0.01
+    betas: [0.9, 0.999]
+
+  scheduler:
+    type: cosine
+    T_max: 100
+    eta_min: 0.000001
+
+  loss:
+    type: combined
+    losses:
+      - type: cross_entropy
+        weight: 1.0
+      - type: dice
+        weight: 0.5
+
+experiment:
+  name: segformer_bottle
+  output_dir: experiments

@@ -1,0 +1,111 @@
+# SegFormer configuration for semantic segmentation
+# Inherits from base.yaml
+
+_base_: "base.yaml"
+
+# Model settings
+model:
+  name: "segformer"
+  backbone:
+    name: "mit_b5"             # Mix Transformer B5 (largest variant)
+    pretrained: true
+    pretrained_path: null      # Will use default ImageNet pretrained
+
+    # Mix Transformer architecture settings
+    embed_dims: [64, 128, 320, 512]
+    num_heads: [1, 2, 5, 8]
+    mlp_ratios: [4, 4, 4, 4]
+    depths: [3, 6, 40, 3]      # B5 configuration
+    sr_ratios: [8, 4, 2, 1]    # Spatial reduction ratios
+    drop_rate: 0.0
+    drop_path_rate: 0.1        # Stochastic depth
+
+  # MLP decoder head
+  head:
+    name: "segformer_head"
+    in_channels: [64, 128, 320, 512]
+    feature_strides: [4, 8, 16, 32]
+    embedding_dim: 768         # Unified embedding dimension
+    dropout: 0.1
+
+# Optimizer settings (AdamW for Transformer-based models)
+optimizer:
+  name: "adamw"
+  lr: 0.00006                  # Lower learning rate for transformers
+  betas: [0.9, 0.999]
+  weight_decay: 0.01
+  eps: 1.0e-8
+
+  # Layer-wise learning rate decay
+  layer_decay:
+    enabled: true
+    decay_rate: 0.9
+
+# Training overrides specific to SegFormer
+training:
+  epochs: 200
+
+  lr_scheduler:
+    name: "poly"
+    power: 1.0                 # Linear decay for transformers
+    min_lr: 0.0
+    warmup:
+      enabled: true
+      epochs: 10
+      start_lr: 1.0e-7
+
+  # Regularization
+  weight_decay: 0.01
+
+  # Mixed precision is beneficial for transformers
+  amp:
+    enabled: true
+
+# Loss settings
+loss:
+  name: "cross_entropy"
+  aux_weight: 0.0              # No auxiliary loss for SegFormer
+  label_smoothing: 0.0
+
+# Data settings specific to SegFormer training
+dataloader:
+  batch_size: 8                # Adjust based on GPU memory
+  num_workers: 4
+
+# Preprocessing adjustments for SegFormer
+preprocessing:
+  crop_size: [512, 1024]       # Standard Cityscapes crop
+
+# Augmentation adjustments
+augmentation:
+  train:
+    random_scale: [0.5, 2.0]
+    random_crop: true
+    horizontal_flip: true
+    flip_prob: 0.5
+    color_jitter:
+      enabled: true
+      brightness: 0.2
+      contrast: 0.2
+      saturation: 0.2
+      hue: 0.1
+    # PhotoMetricDistortion as in original SegFormer
+    photometric_distortion:
+      enabled: true
+
+# Checkpoint settings
+checkpoint:
+  save_dir: "checkpoints/segformer"
+
+# Logging settings
+logging:
+  log_dir: "logs/segformer"
+  wandb:
+    enabled: false
+    project: "semantic-segmentation"
+    run_name: "segformer_b5_cityscapes"
+
+# EMA (Exponential Moving Average) for stable training
+ema:
+  enabled: false
+  decay: 0.9999

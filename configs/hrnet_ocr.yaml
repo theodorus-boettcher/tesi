@@ -1,0 +1,107 @@
+# HRNet+OCR configuration for semantic segmentation
+# Inherits from base.yaml
+
+_base_: "base.yaml"
+
+# Model settings
+model:
+  name: "hrnet_ocr"
+  backbone:
+    name: "hrnetv2_w48"
+    pretrained: true
+    pretrained_path: null      # Will use default ImageNet pretrained
+
+    # HRNet architecture settings
+    stages:
+      stage1:
+        num_modules: 1
+        num_branches: 1
+        num_blocks: [4]
+        num_channels: [64]
+      stage2:
+        num_modules: 1
+        num_branches: 2
+        num_blocks: [4, 4]
+        num_channels: [48, 96]
+      stage3:
+        num_modules: 4
+        num_branches: 3
+        num_blocks: [4, 4, 4]
+        num_channels: [48, 96, 192]
+      stage4:
+        num_modules: 3
+        num_branches: 4
+        num_blocks: [4, 4, 4, 4]
+        num_channels: [48, 96, 192, 384]
+
+    # Multi-scale output fusion
+    fuse_method: "sum"
+
+  # OCR (Object-Contextual Representations) head
+  head:
+    name: "ocr_head"
+    in_channels: 720           # Sum of stage4 channels: 48+96+192+384
+    mid_channels: 512
+    key_channels: 256
+    out_channels: 512
+    dropout: 0.05
+    scale: 1
+
+    # Auxiliary head for deep supervision
+    aux_head:
+      enabled: true
+      in_channels: 720
+      mid_channels: 512
+      out_channels: 19         # num_classes
+      dropout: 0.05
+
+# Optimizer settings (SGD for HRNet)
+optimizer:
+  name: "sgd"
+  lr: 0.01                     # Base learning rate
+  momentum: 0.9
+  weight_decay: 0.0005
+  nesterov: false
+
+# Training overrides specific to HRNet
+training:
+  epochs: 200
+
+  lr_scheduler:
+    name: "poly"
+    power: 0.9
+    min_lr: 1.0e-6
+    warmup:
+      enabled: true
+      epochs: 10
+      start_lr: 1.0e-5
+
+# Loss settings with auxiliary loss
+loss:
+  name: "cross_entropy"
+  aux_weight: 0.4
+  ohem:                        # Online Hard Example Mining
+    enabled: false
+    thresh: 0.7
+    min_kept: 100000
+
+# Data settings specific to HRNet training
+dataloader:
+  batch_size: 8                # Adjust based on GPU memory (48GB allows ~8)
+  num_workers: 4
+
+# Preprocessing adjustments
+preprocessing:
+  crop_size: [512, 1024]       # Standard Cityscapes crop
+
+# Checkpoint settings
+checkpoint:
+  save_dir: "checkpoints/hrnet_ocr"
+
+# Logging settings
+logging:
+  log_dir: "logs/hrnet_ocr"
+  wandb:
+    enabled: false
+    project: "semantic-segmentation"
+    run_name: "hrnet_ocr_cityscapes"

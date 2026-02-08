@@ -1,0 +1,123 @@
+# Base configuration for semantic segmentation training
+# This file contains shared settings inherited by model-specific configs
+
+# Dataset settings
+dataset:
+  name: "cityscapes"
+  root: "data/cityscapes"
+  num_classes: 19
+  ignore_index: 255
+  class_weights: null  # Can be set for class imbalance handling
+
+# Data splits
+splits:
+  train: "train"
+  val: "val"
+  test: "test"
+
+# Preprocessing settings
+preprocessing:
+  mean: [0.485, 0.456, 0.406]  # ImageNet mean
+  std: [0.229, 0.224, 0.225]   # ImageNet std
+  crop_size: [512, 1024]       # Height x Width for Cityscapes
+  base_size: 2048              # Base size for scaling
+
+# Augmentation settings
+augmentation:
+  train:
+    random_scale: [0.5, 2.0]   # Scale range for multi-scale training
+    random_crop: true
+    horizontal_flip: true
+    flip_prob: 0.5
+    color_jitter:
+      enabled: true
+      brightness: 0.2
+      contrast: 0.2
+      saturation: 0.2
+      hue: 0.1
+    gaussian_blur:
+      enabled: false
+      kernel_size: 3
+      sigma: [0.1, 2.0]
+  val:
+    resize: true               # Resize to crop_size for validation
+    multi_scale: false         # Can enable for multi-scale testing
+
+# DataLoader settings
+dataloader:
+  batch_size: 8
+  num_workers: 4
+  pin_memory: true
+  drop_last: true              # Drop last incomplete batch during training
+
+# Training hyperparameters
+training:
+  epochs: 200
+  start_epoch: 0
+
+  # Learning rate schedule
+  lr_scheduler:
+    name: "poly"               # Polynomial learning rate decay
+    power: 0.9
+    min_lr: 1.0e-6
+    warmup:
+      enabled: true
+      epochs: 5
+      start_lr: 1.0e-6
+
+  # Regularization
+  weight_decay: 0.0001
+
+  # Gradient clipping
+  gradient_clip:
+    enabled: true
+    max_norm: 10.0
+
+  # Mixed precision training
+  amp:
+    enabled: true
+
+  # Gradient accumulation for effective larger batch size
+  gradient_accumulation_steps: 1
+
+# Loss function settings
+loss:
+  name: "cross_entropy"
+  aux_weight: 0.4              # Weight for auxiliary loss if used
+  label_smoothing: 0.0
+
+# Evaluation settings
+evaluation:
+  eval_freq: 1                 # Evaluate every N epochs
+  metrics:
+    - "miou"
+    - "pixel_accuracy"
+    - "class_iou"
+  save_predictions: false
+
+# Checkpoint settings
+checkpoint:
+  save_dir: "checkpoints"
+  save_freq: 10                # Save every N epochs
+  save_best: true              # Save best model based on mIoU
+  max_keep: 3                  # Maximum checkpoints to keep
+
+# Logging settings
+logging:
+  log_dir: "logs"
+  log_freq: 50                 # Log every N iterations
+  tensorboard: true
+  wandb:
+    enabled: false
+    project: "semantic-segmentation"
+    entity: null
+
+# Reproducibility
+seed: 42
+deterministic: false           # Set true for full reproducibility (slower)
+
+# Device settings
+device:
+  cuda: true
+  gpu_ids: [0]
+  distributed: false
