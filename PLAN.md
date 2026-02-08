@@ -7,6 +7,7 @@ Build a defect inspection system that:
 2. Runs the appropriate defect segmentation model
 3. Returns defect mask + metadata
 4. Is containerized with Docker for deployment
+5. Is evaluated with both custom metrics and the official MVTec benchmark
 
 ---
 
@@ -18,13 +19,15 @@ tesi/
 ├── data/                       # Dataset loading & preprocessing
 ├── models/                     # SegFormer, HRNet+OCR architectures
 ├── training/                   # Training loop, losses, logging
-├── evaluation/                 # Metrics, comparison, visualization
+├── evaluation/                 # Our metrics, comparison, visualization
+├── mvtec_ad_evaluation/        # Official MVTec evaluation toolkit (untouched)
 ├── scripts/                    # train.py, evaluate.py, compare_models.py
+│   └── evaluate_mvtec.py       # NEW — adapter: model → .tiff maps → MVTec toolkit
 ├── notebooks/                  # Colab training notebook
 ├── tests/                      # Unit tests
 │
 ├── router/                     # NEW — Category classifier
-│   ├── classifier.py           # ResNet/MobileNet classifier
+│   ├── classifier.py           # MobileNetV3 classifier
 │   ├── train_router.py         # Train the classifier
 │   └── inference.py            # Prediction + confidence
 │
@@ -54,8 +57,8 @@ tesi/
 
 ### Phase 1 — Router (Category Classifier)
 
-- [ ] Train a lightweight classifier (ResNet-18 or MobileNetV3) on MVTec categories
-- [ ] Uses `train/good/` images from each category (normal images only — plenty of data)
+- [ ] Train a lightweight classifier (MobileNetV3-Small) on MVTec categories
+- [ ] Uses `train/good/` images from each category (normal images only)
 - [ ] 15-class classification: bottle, cable, capsule, ..., zipper
 - [ ] Output: predicted category + confidence score
 - [ ] Reject below confidence threshold (flag as "unknown")
@@ -84,18 +87,33 @@ tesi/
 - [ ] GPU support via nvidia-container-toolkit
 - [ ] Environment variables for config (confidence threshold, cache size, port)
 
-### Phase 5 — Colab Notebook Update
+### Phase 5 — MVTec Official Evaluation Integration
+
+- [ ] Keep `mvtec_ad_evaluation/` as-is (official code, don't modify)
+- [ ] Write `scripts/evaluate_mvtec.py` — adapter script that:
+  - Loads a trained model + config
+  - Runs inference on the test set
+  - Saves **softmax probability maps** (defect class) as `.tiff` files (format MVTec expects)
+  - Calls the MVTec evaluation toolkit
+- [ ] Outputs AU-PRO (pixel localization) and AU-ROC (image classification) alongside our IoU/Dice/F1
+- [ ] Add `tifffile` to requirements.txt
+- [ ] Two metric sets reported in thesis:
+  - **Segmentation metrics** (ours): IoU, Dice, F1, Precision, Recall — measures quality at a fixed threshold
+  - **Anomaly detection metrics** (MVTec official): AU-PRO, AU-ROC — measures ranking quality across all thresholds
+
+### Phase 6 — Colab Notebook Update
 
 - [ ] Update `train_colab.ipynb` with all bug fixes applied
 - [ ] Add cells for training the router classifier
 - [ ] Add cells for training on multiple categories (loop)
+- [ ] Add cells for MVTec official evaluation
 - [ ] Ensure results are saved to Google Drive
 
-### Phase 6 — Cleanup & Documentation
+### Phase 7 — Cleanup & Documentation
 
 - [ ] Remove: `ARCHITECTURE.md`, `GETTING_STARTED.md`, `setup.py` (replaced by Docker)
 - [ ] Update `README.md` — project overview, how to train, how to deploy
-- [ ] Update `requirements.txt` — add fastapi, uvicorn, etc.
+- [ ] Update `requirements.txt` — add fastapi, uvicorn, tifffile, etc.
 - [ ] Final git commit with clean structure
 
 ---
@@ -110,6 +128,8 @@ tesi/
 | API framework | FastAPI | Async, auto-docs, lightweight |
 | Containerization | Single container | Simpler for thesis, one GPU |
 | Confidence threshold | 0.8 default (configurable) | Reject ambiguous classifications |
+| MVTec evaluation | Official toolkit + adapter | Academic standard, adds credibility |
+| Anomaly maps format | Softmax probabilities as .tiff | Required by MVTec toolkit |
 
 ---
 
@@ -119,5 +139,6 @@ tesi/
 - [x] Training pipeline with early stopping, checkpointing, logging
 - [x] Evaluation script with metrics (IoU, Dice, F1, Precision, Recall)
 - [x] Model comparison and statistical testing
-- [x] Colab notebook for cloud training
+- [x] Colab notebook for cloud training (bottle category)
 - [x] Git repository initialized
+- [x] MVTec official evaluation toolkit available
