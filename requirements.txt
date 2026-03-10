@@ -16,10 +16,18 @@ PyYAML>=6.0
 # Evaluation
 scikit-learn>=1.2.0
 pandas>=1.5.0
+tifffile>=2021.7.30
 
 # Utilities
 tqdm>=4.65.0
 numpy>=1.24.0
+
+# Benchmarking
+thop>=0.1.1
+
+# API
+fastapi>=0.100.0
+uvicorn[standard]>=0.22.0
 
 # Optional: Notebooks
 jupyterlab>=3.6.0

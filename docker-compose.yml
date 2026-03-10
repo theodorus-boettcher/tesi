@@ -1,0 +1,20 @@
+services:
+  inspector:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./experiments:/app/experiments
+      - ./pretrained:/app/pretrained
+    environment:
+      - PIPELINE_CONFIG=configs/pipeline.yaml
+      - PORT=8000
+      - LOG_LEVEL=info
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    restart: unless-stopped

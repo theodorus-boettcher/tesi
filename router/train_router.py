@@ -9,7 +9,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import torch
 import torch.nn as nn
-from torch.cuda.amp import GradScaler, autocast
+from torch.amp import GradScaler, autocast
 from torch.optim import AdamW
 from torch.optim.lr_scheduler import CosineAnnealingLR
 from torch.utils.data import DataLoader
@@ -38,7 +38,7 @@ def train_one_epoch(model, loader, criterion, optimizer, scaler, device):
         images, labels = images.to(device), labels.to(device)
         optimizer.zero_grad()
 
-        with autocast(device_type="cuda", enabled=(device.type == "cuda")):
+        with autocast("cuda", enabled=(device.type == "cuda")):
             logits = model(images)
             loss = criterion(logits, labels)
 
@@ -66,7 +66,7 @@ def evaluate(model, loader, criterion, device):
     for images, labels in loader:
         images, labels = images.to(device), labels.to(device)
 
-        with autocast(device_type="cuda", enabled=(device.type == "cuda")):
+        with autocast("cuda", enabled=(device.type == "cuda")):
             logits = model(images)
             loss = criterion(logits, labels)
 
@@ -170,7 +170,7 @@ def main():
         weight_decay=train_cfg["weight_decay"],
     )
     scheduler = CosineAnnealingLR(optimizer, T_max=train_cfg["epochs"])
-    scaler = GradScaler(enabled=(device.type == "cuda"))
+    scaler = GradScaler("cuda", enabled=(device.type == "cuda"))
 
     best_val_acc = 0.0
     start_time = time.time()

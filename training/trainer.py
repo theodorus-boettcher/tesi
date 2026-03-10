@@ -14,7 +14,8 @@ from typing import Any, Callable, Dict, Optional, Union
 import numpy as np
 import torch
 import torch.nn as nn
-from torch.cuda.amp import GradScaler, autocast
+import torch.nn.functional as TF
+from torch.amp import GradScaler, autocast
 from torch.optim import Optimizer
 from torch.optim.lr_scheduler import _LRScheduler
 from torch.utils.data import DataLoader
@@ -165,7 +166,7 @@ class Trainer:
         self.logger = Logger(str(log_file))
 
         # Initialize mixed precision scaler
-        self.scaler = GradScaler() if mixed_precision and self.device.type == "cuda" else None
+        self.scaler = GradScaler("cuda") if mixed_precision and self.device.type == "cuda" else None
 
         # Training state
         self.current_epoch = 0
@@ -370,13 +371,19 @@ class Trainer:
 
             # Forward pass with optional mixed precision
             if self.mixed_precision and self.scaler is not None:
-                with autocast():
-                    outputs = self.model(images, labels)
-                    if isinstance(outputs, dict) and "loss" in outputs:
-                        loss = outputs["loss"]
-                    else:
-                        logits = outputs["logits"] if isinstance(outputs, dict) else outputs
-                        loss = self.loss_fn(logits, labels)
+                with autocast("cuda"):
+                    outputs = self.model(images)
+                    logits = outputs["logits"] if isinstance(outputs, dict) else outputs
+                    # Upsample logits to match label resolution
+                    if logits.shape[2:] != labels.shape[1:]:
+                        logits = TF.interpolate(logits, size=labels.shape[1:], mode="bilinear", align_corners=False)
+                    loss = self.loss_fn(logits, labels)
+                    # Add auxiliary loss if available (e.g., HRNet+OCR)
+                    if isinstance(outputs, dict) and "aux_logits" in outputs:
+                        aux_logits = outputs["aux_logits"]
+                        if aux_logits.shape[2:] != labels.shape[1:]:
+                            aux_logits = TF.interpolate(aux_logits, size=labels.shape[1:], mode="bilinear", align_corners=False)
+                        loss = loss + 0.4 * TF.cross_entropy(aux_logits, labels)
 
                     # Scale loss for gradient accumulation
                     loss = loss / self.gradient_accumulation_steps
@@ -393,12 +400,18 @@ class Trainer:
 
             else:
                 # Standard forward pass
-                outputs = self.model(images, labels)
-                if isinstance(outputs, dict) and "loss" in outputs:
-                    loss = outputs["loss"]
-                else:
-                    logits = outputs["logits"] if isinstance(outputs, dict) else outputs
-                    loss = self.loss_fn(logits, labels)
+                outputs = self.model(images)
+                logits = outputs["logits"] if isinstance(outputs, dict) else outputs
+                # Upsample logits to match label resolution
+                if logits.shape[2:] != labels.shape[1:]:
+                    logits = TF.interpolate(logits, size=labels.shape[1:], mode="bilinear", align_corners=False)
+                loss = self.loss_fn(logits, labels)
+                # Add auxiliary loss if available (e.g., HRNet+OCR)
+                if isinstance(outputs, dict) and "aux_logits" in outputs:
+                    aux_logits = outputs["aux_logits"]
+                    if aux_logits.shape[2:] != labels.shape[1:]:
+                        aux_logits = TF.interpolate(aux_logits, size=labels.shape[1:], mode="bilinear", align_corners=False)
+                    loss = loss + 0.4 * TF.cross_entropy(aux_logits, labels)
 
                 # Scale loss for gradient accumulation
                 loss = loss / self.gradient_accumulation_steps
@@ -487,22 +500,22 @@ class Trainer:
 
                 # Forward pass with optional mixed precision
                 if self.mixed_precision and self.scaler is not None:
-                    with autocast():
-                        outputs = self.model(images, labels)
-                        if isinstance(outputs, dict) and "loss" in outputs:
-                            loss = outputs["loss"]
-                            logits = outputs["logits"]
-                        else:
-                            logits = outputs["logits"] if isinstance(outputs, dict) else outputs
-                            loss = self.loss_fn(logits, labels)
-                else:
-                    outputs = self.model(images, labels)
-                    if isinstance(outputs, dict) and "loss" in outputs:
-                        loss = outputs["loss"]
-                        logits = outputs["logits"]
-                    else:
+                    with autocast("cuda"):
+                        outputs = self.model(images)
                         logits = outputs["logits"] if isinstance(outputs, dict) else outputs
-                        loss = self.loss_fn(logits, labels)
+                        # Upsample logits to match label resolution
+                        logits_for_loss = logits
+                        if logits_for_loss.shape[2:] != labels.shape[1:]:
+                            logits_for_loss = TF.interpolate(logits_for_loss, size=labels.shape[1:], mode="bilinear", align_corners=False)
+                        loss = self.loss_fn(logits_for_loss, labels)
+                else:
+                    outputs = self.model(images)
+                    logits = outputs["logits"] if isinstance(outputs, dict) else outputs
+                    # Upsample logits to match label resolution
+                    logits_for_loss = logits
+                    if logits_for_loss.shape[2:] != labels.shape[1:]:
+                        logits_for_loss = TF.interpolate(logits_for_loss, size=labels.shape[1:], mode="bilinear", align_corners=False)
+                    loss = self.loss_fn(logits_for_loss, labels)
 
                 # Track loss
                 total_loss += loss.item()

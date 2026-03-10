@@ -1,0 +1,40 @@
+# Large data directories
+mvtec_ad/
+data/mvtec_anomaly_detection/
+experiments/
+pretrained/
+splits/
+
+# Development-only
+notebooks/
+tests/
+mvtec_ad_evaluation/
+
+# Git
+.git/
+.gitignore
+
+# Python artifacts
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+*.egg
+dist/
+build/
+
+# IDE / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Misc
+logs/
+.env
+*.md
+.claude/

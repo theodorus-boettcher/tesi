@@ -1,0 +1,11 @@
+router:
+  checkpoint: experiments/router/checkpoints/router_best.pth
+  confidence_threshold: 0.8
+
+models:
+  config_dir: configs
+  max_cached: 3
+  device: auto        # auto = cuda if available else cpu
+
+inference:
+  target_size: [512, 512]

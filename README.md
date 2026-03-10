@@ -1,64 +1,76 @@
-# Binary Defect Segmentation: HRNet+OCR vs SegFormer
+# Defect Segmentation Pipeline: HRNet+OCR vs SegFormer on MVTec AD
 
-A comprehensive comparison of CNN-based (HRNet+OCR) and Transformer-based (SegFormer) architectures for binary defect segmentation on the MVTec Anomaly Detection dataset.
-
-![Python](https://img.shields.io/badge/Python-%3E%3D3.8-blue)
-![PyTorch](https://img.shields.io/badge/PyTorch-%3E%3D1.9-orange)
-![License](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey)
+Thesis project — binary defect segmentation comparing a CNN-based architecture (HRNet+OCR) against a Transformer-based architecture (SegFormer), with a full deployable inference pipeline.
 
 ---
 
-## Table of Contents
+## Reference Papers and Dataset
 
-- [Overview](#overview)
-- [Features](#features)
-- [Repository Structure](#repository-structure)
-- [Installation](#installation)
-- [Dataset Setup](#dataset-setup)
-- [Usage](#usage)
-  - [Training](#training)
-  - [Evaluation](#evaluation)
-  - [Model Comparison](#model-comparison)
-- [Configuration](#configuration)
-- [Model Architectures](#model-architectures)
-  - [HRNet+OCR](#hrnetocr)
-  - [SegFormer](#segformer)
-- [Results](#results)
-- [Citation](#citation)
-- [License](#license)
-- [Acknowledgments](#acknowledgments)
+- **SegFormer**: Xie et al., *SegFormer: Simple and Efficient Design for Semantic Segmentation with Transformers*, NeurIPS 2021
+  — [https://arxiv.org/abs/2105.15203](https://arxiv.org/abs/2105.15203)
+
+- **HRNet**: Sun et al., *Deep High-Resolution Representation Learning for Visual Recognition*, CVPR 2019
+  — [https://arxiv.org/abs/1908.07919](https://arxiv.org/abs/1908.07919)
+
+- **OCR**: Yuan et al., *Object-Contextual Representations for Semantic Segmentation*, ECCV 2020
+  — [https://arxiv.org/abs/1909.11065](https://arxiv.org/abs/1909.11065)
+
+- **MVTec AD Dataset**: Bergmann et al., *MVTec AD — A Comprehensive Real-World Dataset for Unsupervised Anomaly Detection*, CVPR 2019
+  — [https://www.mvtec.com/company/research/datasets/mvtec-ad](https://www.mvtec.com/company/research/datasets/mvtec-ad)
 
 ---
 
-## Overview
+## What Has Been Done
 
-This thesis project provides a fair and comprehensive comparison between two state-of-the-art semantic segmentation architectures:
+### 1. Model Implementations
 
-- **HRNet+OCR**: A CNN-based approach that maintains high-resolution representations and uses Object-Contextual Representations for improved segmentation
-- **SegFormer**: A Transformer-based architecture combining a hierarchical encoder with a lightweight MLP decoder
+- **SegFormer-B2** — Transformer-based encoder (Mix Transformer) with lightweight MLP decoder. Uses Hugging Face `transformers` as backbone.
+- **HRNet-W48 + OCR** — CNN-based multi-resolution encoder with Object-Contextual Representation head. Implemented from scratch in PyTorch.
+- Both models share a common `BaseSegmentationModel` interface for uniform training and evaluation.
 
-### Objectives
+### 2. Training Infrastructure
 
-- Compare CNN-based vs Transformer-based approaches for industrial defect detection
-- Perform binary segmentation (defect vs background) on the MVTec AD dataset
-- Evaluate across all 15 MVTec AD categories with consistent experimental settings
-- Provide insights into model performance, efficiency, and generalization capabilities
+- Unified `Trainer` class supporting both architectures with: early stopping, checkpoint saving, configurable loss (BCE + Dice), learning rate scheduling, and metric logging.
+- YAML-based configuration system (per-category, per-model configs).
+- Data pipeline using Albumentations for augmentations, with train/val/test split generation across all 15 MVTec AD categories.
+- Google Colab notebook (`notebooks/train_colab.ipynb`) for cloud training with Google Drive integration.
 
-### Dataset
+### 3. Evaluation
 
-The [MVTec Anomaly Detection (MVTec AD)](https://www.mvtec.com/company/research/datasets/mvtec-ad) dataset contains 15 categories of industrial products and textures, each with normal (defect-free) and anomalous (defective) samples with pixel-level ground truth annotations.
+- **Custom metrics**: IoU, Dice, F1, Precision, Recall — computed at a fixed threshold.
+- **MVTec official evaluation**: AU-PRO (pixel-level localization) and AU-ROC (image-level classification) via the official MVTec toolkit. An adapter script generates softmax probability maps as `.tiff` files in the format expected by the toolkit.
+- **Statistical model comparison**: side-by-side comparison script with per-category breakdowns.
 
----
+### 4. Computational Benchmarking
 
-## Features
+- Profiling script that measures: inference latency (ms/image), throughput (images/sec), FLOPs, total and trainable parameters, peak GPU memory, and checkpoint size.
+- Covers both segmentation models and the router, to report full pipeline cost.
 
-- **Unified Training Infrastructure**: Single codebase supporting both HRNet+OCR and SegFormer
-- **Pretrained Weights**: Support for ImageNet and ADE20K pretrained weights for transfer learning
-- **Fair Comparison**: Identical data splits, augmentation strategies, and evaluation metrics
-- **Simple Logging**: Local file-based logging without external service dependencies
-- **Comprehensive Metrics**: IoU, Dice, Precision, Recall, F1-score, and per-category analysis
-- **Modular Design**: Easy to extend with new models or datasets
-- **Reproducibility**: Fixed seeds and documented configurations for reproducible experiments
+### 5. Category Router
+
+- **MobileNetV3-Small** classifier trained on normal (`train/good/`) images from all 15 MVTec AD categories.
+- Given a new image, predicts which product category it belongs to, so the correct segmentation model can be loaded.
+- Confidence thresholding to reject ambiguous inputs.
+
+### 6. Inference Pipeline
+
+- `Inspector` class orchestrates the full flow: image in → router classifies category → model manager loads the right segmentation checkpoint (LRU-cached) → segmentation inference → returns defect mask + metadata.
+- Handles edge cases: unknown category, low confidence, missing checkpoints.
+
+### 7. REST API
+
+- **FastAPI** service with three endpoints:
+  - `POST /inspect` — upload an image, get back category classification + base64-encoded defect mask + defect area percentage.
+  - `GET /health` — health check.
+  - `GET /models` — list available models and their loaded/unloaded status.
+- Supports manual category override to bypass the router.
+
+### 8. Docker Deployment
+
+- Single-container `Dockerfile` (based on `pytorch/pytorch:2.1.0-cuda12.1-cudnn8-runtime`).
+- `docker-compose.yml` with GPU support via NVIDIA Container Toolkit.
+- Model checkpoints mounted as volumes (not baked into the image).
+- Configurable via environment variables (`PIPELINE_CONFIG`, `PORT`, `LOG_LEVEL`).
 
 ---
 
@@ -66,455 +78,45 @@ The [MVTec Anomaly Detection (MVTec AD)](https://www.mvtec.com/company/research/
 
 ```
 tesi/
-├── configs/                    # Configuration files
-│   ├── hrnet_ocr.yaml         # HRNet+OCR configuration
-│   ├── segformer.yaml         # SegFormer configuration
-│   └── base_config.yaml       # Shared base configuration
-│
-├── data/                       # Data-related modules
-│   ├── __init__.py
-│   ├── mvtec_dataset.py       # MVTec AD dataset loader
-│   ├── transforms.py          # Data augmentation pipelines
-│   └── splits/                # Train/val/test split files
-│
-├── models/                     # Model implementations
-│   ├── __init__.py
-│   ├── hrnet_ocr/             # HRNet+OCR architecture
-│   │   ├── __init__.py
-│   │   ├── hrnet.py           # HRNet backbone
-│   │   └── ocr_head.py        # OCR segmentation head
-│   └── segformer/             # SegFormer architecture
-│       ├── __init__.py
-│       ├── mix_transformer.py # MiT encoder
-│       └── segformer_head.py  # MLP decoder head
-│
-├── scripts/                    # Executable scripts
-│   ├── train.py               # Training script
-│   ├── evaluate.py            # Evaluation script
-│   ├── compare_models.py      # Model comparison utilities
-│   └── prepare_splits.py      # Dataset split generation
-│
-├── utils/                      # Utility modules
-│   ├── __init__.py
-│   ├── metrics.py             # Evaluation metrics
-│   ├── losses.py              # Loss functions
-│   ├── logger.py              # Logging utilities
-│   └── visualization.py       # Result visualization
-│
-├── checkpoints/               # Saved model checkpoints
-├── logs/                      # Training logs
-├── results/                   # Evaluation results
-│
-├── requirements.txt           # Python dependencies
-├── setup.py                   # Package setup
-└── README.md                  # This file
+├── configs/                    # YAML configuration files
+├── data/                       # Dataset loading, transforms, split generation
+├── models/                     # SegFormer and HRNet+OCR implementations
+├── training/                   # Unified trainer with early stopping & logging
+├── evaluation/                 # Metrics (IoU, Dice, F1) and model comparison
+├── mvtec_ad_evaluation/        # Official MVTec evaluation toolkit (unmodified)
+├── scripts/                    # CLI: train, evaluate, benchmark, compare
+├── router/                     # MobileNetV3-Small category classifier
+├── pipeline/                   # Inspector + LRU-cached model manager
+├── api/                        # FastAPI service (main, routes, schemas)
+├── notebooks/                  # Google Colab training notebook
+├── docs/                       # Internal documentation (thesis outline, notes)
+├── tests/                      # Unit tests
+├── Dockerfile                  # Inference container
+├── docker-compose.yml          # Docker Compose with GPU support
+├── requirements.txt            # Python dependencies
+└── PLAN.md                     # Development plan and design decisions
 ```
 
 ---
 
-## Installation
+## What Remains To Be Done
 
-### Requirements
-
-- Python >= 3.8
-- PyTorch >= 1.9
-- CUDA >= 11.0 (optional, for GPU acceleration)
-
-### Setup
-
-1. **Clone the repository**:
-
-```bash
-git clone https://github.com/yourusername/tesi.git
-cd tesi
-```
-
-2. **Create a virtual environment** (recommended):
-
-```bash
-# Using venv
-python -m venv venv
-source venv/bin/activate  # Linux/macOS
-venv\Scripts\activate     # Windows
-
-# Or using conda
-conda create -n tesi python=3.8
-conda activate tesi
-```
-
-3. **Install dependencies**:
-
-```bash
-pip install -r requirements.txt
-```
-
-4. **Install the package** (optional, for development):
-
-```bash
-pip install -e .
-```
+1. **Train on all 15 categories** — models have been implemented and validated; full training across all MVTec AD categories needs to be run (planned on Colab with GPU).
+2. **Collect and analyze results** — run evaluation (custom metrics + MVTec official) and benchmarking on all trained models; produce comparison tables and visualizations for the thesis.
+3. **Write the thesis document** — the outline is prepared (see `docs/thesis_outline.md`); writing covers two parts:
+   - *Part I*: research and experimental comparison (background, models, dataset, results, analysis).
+   - *Part II*: system design and deployment (pipeline, API, Docker).
 
 ---
 
-## Dataset Setup
-
-### Download MVTec AD
-
-1. Visit the official [MVTec AD website](https://www.mvtec.com/company/research/datasets/mvtec-ad)
-2. Download the dataset (approximately 4.9 GB)
-3. Extract to your preferred location
-
-### Directory Structure
-
-After extraction, ensure the following structure:
-
-```
-mvtec_anomaly_detection/
-├── bottle/
-│   ├── ground_truth/
-│   ├── test/
-│   └── train/
-├── cable/
-├── capsule/
-├── carpet/
-├── grid/
-├── hazelnut/
-├── leather/
-├── metal_nut/
-├── pill/
-├── screw/
-├── tile/
-├── toothbrush/
-├── transistor/
-├── wood/
-└── zipper/
-```
-
-### Verify Installation
-
-```bash
-python -c "from data.mvtec_dataset import MVTecDataset; print('Dataset module loaded successfully')"
-```
-
-### Generate Data Splits
-
-```bash
-python scripts/prepare_splits.py \
-    --data_root /path/to/mvtec_anomaly_detection \
-    --output_dir data/splits \
-    --val_ratio 0.2 \
-    --seed 42
-```
-
----
-
-## Usage
-
-### Training
-
-Train a model using a configuration file:
-
-```bash
-# Train SegFormer
-python scripts/train.py --config configs/segformer.yaml
-
-# Train HRNet+OCR
-python scripts/train.py --config configs/hrnet_ocr.yaml
-```
-
-**Override configuration parameters**:
-
-```bash
-python scripts/train.py \
-    --config configs/segformer.yaml \
-    --batch_size 16 \
-    --learning_rate 1e-4 \
-    --epochs 100
-```
-
-**Resume training from checkpoint**:
-
-```bash
-python scripts/train.py \
-    --config configs/segformer.yaml \
-    --resume checkpoints/segformer_epoch_50.pth
-```
-
-### Evaluation
-
-Evaluate a trained model:
-
-```bash
-python scripts/evaluate.py \
-    --checkpoint checkpoints/segformer_best.pth \
-    --config configs/segformer.yaml \
-    --data_root /path/to/mvtec_anomaly_detection \
-    --output_dir results/segformer
-```
-
-**Evaluate on specific categories**:
-
-```bash
-python scripts/evaluate.py \
-    --checkpoint checkpoints/segformer_best.pth \
-    --config configs/segformer.yaml \
-    --categories bottle cable capsule
-```
-
-### Model Comparison
-
-Compare multiple trained models:
-
-```bash
-python scripts/compare_models.py \
-    --experiments results/hrnet_ocr results/segformer \
-    --output_dir results/comparison \
-    --metrics iou dice f1
-```
-
-**Generate comparison report**:
-
-```bash
-python scripts/compare_models.py \
-    --experiments results/hrnet_ocr results/segformer \
-    --output_dir results/comparison \
-    --generate_report
-```
-
----
-
-## Configuration
-
-Configuration files are in YAML format and located in `configs/`.
-
-### Base Configuration (`configs/base_config.yaml`)
-
-```yaml
-# Data settings
-data:
-  root: /path/to/mvtec_anomaly_detection
-  image_size: 512
-  num_workers: 4
-
-# Training settings
-training:
-  batch_size: 8
-  epochs: 100
-  optimizer: adamw
-  learning_rate: 6e-5
-  weight_decay: 0.01
-  scheduler: cosine
-  warmup_epochs: 5
-
-# Augmentation
-augmentation:
-  horizontal_flip: true
-  vertical_flip: true
-  rotation: 15
-  color_jitter: 0.2
-
-# Evaluation
-evaluation:
-  metrics: [iou, dice, precision, recall, f1]
-  threshold: 0.5
-```
-
-### Key Parameters
-
-| Parameter | Description | Default |
-|-----------|-------------|---------|
-| `image_size` | Input image resolution | 512 |
-| `batch_size` | Training batch size | 8 |
-| `learning_rate` | Initial learning rate | 6e-5 |
-| `epochs` | Number of training epochs | 100 |
-| `optimizer` | Optimizer type (adam, adamw, sgd) | adamw |
-| `scheduler` | LR scheduler (cosine, step, poly) | cosine |
-
----
-
-## Model Architectures
-
-### HRNet+OCR
-
-**High-Resolution Network with Object-Contextual Representations**
-
-HRNet maintains high-resolution representations throughout the network by connecting high-to-low resolution convolutions in parallel and repeatedly exchanging information across resolutions. OCR augments these representations with object region context.
-
-**Key characteristics**:
-- Maintains high-resolution features throughout
-- Multi-scale feature fusion
-- Object-contextual representation learning
-- Strong performance on fine-grained segmentation
-
-**Pretrained weights**: ImageNet-1K classification, Cityscapes/ADE20K segmentation
-
-```yaml
-# configs/hrnet_ocr.yaml
-model:
-  name: hrnet_ocr
-  backbone: hrnet_w48
-  pretrained: imagenet
-  ocr:
-    mid_channels: 512
-    key_channels: 256
-```
-
-### SegFormer
-
-**Simple and Efficient Design for Semantic Segmentation with Transformers**
-
-SegFormer combines a hierarchical Transformer encoder (Mix Transformer) that outputs multi-scale features with a lightweight All-MLP decoder that aggregates information from different layers.
-
-**Key characteristics**:
-- Hierarchical Transformer encoder
-- No positional encoding (better generalization)
-- Lightweight MLP decoder
-- Efficient and scalable
-
-**Pretrained weights**: ImageNet-1K classification, ADE20K segmentation
-
-```yaml
-# configs/segformer.yaml
-model:
-  name: segformer
-  encoder: mit_b2
-  pretrained: ade20k
-  decoder:
-    embed_dim: 256
-    num_classes: 2
-```
-
-### Pretrained Weights
-
-| Model | Backbone | Pretrained | Source |
-|-------|----------|------------|--------|
-| HRNet+OCR | HRNet-W48 | ImageNet | [HRNet Repository](https://github.com/HRNet/HRNet-Semantic-Segmentation) |
-| HRNet+OCR | HRNet-W48 | Cityscapes | [HRNet Repository](https://github.com/HRNet/HRNet-Semantic-Segmentation) |
-| SegFormer | MiT-B0 to B5 | ImageNet | [SegFormer Repository](https://github.com/NVlabs/SegFormer) |
-| SegFormer | MiT-B0 to B5 | ADE20K | [SegFormer Repository](https://github.com/NVlabs/SegFormer) |
-
----
-
-## Results
-
-### Overall Performance
-
-*Results will be populated after experiments are completed.*
-
-| Model | Backbone | mIoU | Dice | Precision | Recall | F1 | Params (M) | FLOPs (G) |
-|-------|----------|------|------|-----------|--------|----|-----------:|----------:|
-| HRNet+OCR | HRNet-W48 | - | - | - | - | - | 70.5 | 89.7 |
-| SegFormer | MiT-B2 | - | - | - | - | - | 27.5 | 62.4 |
-
-### Per-Category Results
-
-*Results will be populated after experiments are completed.*
-
-| Category | HRNet+OCR (IoU) | SegFormer (IoU) |
-|----------|-----------------|-----------------|
-| Bottle | - | - |
-| Cable | - | - |
-| Capsule | - | - |
-| Carpet | - | - |
-| Grid | - | - |
-| Hazelnut | - | - |
-| Leather | - | - |
-| Metal Nut | - | - |
-| Pill | - | - |
-| Screw | - | - |
-| Tile | - | - |
-| Toothbrush | - | - |
-| Transistor | - | - |
-| Wood | - | - |
-| Zipper | - | - |
-
----
-
-## Citation
-
-If you use this code in your research, please cite the original papers:
-
-### HRNet
-
-```bibtex
-@inproceedings{SunXLW19,
-  title={Deep High-Resolution Representation Learning for Visual Recognition},
-  author={Ke Sun and Bin Xiao and Dong Liu and Jingdong Wang},
-  booktitle={CVPR},
-  year={2019}
-}
-```
-
-### OCR
-
-```bibtex
-@inproceedings{YuanCW20,
-  title={Object-Contextual Representations for Semantic Segmentation},
-  author={Yuhui Yuan and Xilin Chen and Jingdong Wang},
-  booktitle={ECCV},
-  year={2020}
-}
-```
-
-### SegFormer
-
-```bibtex
-@inproceedings{xie2021segformer,
-  title={SegFormer: Simple and Efficient Design for Semantic Segmentation with Transformers},
-  author={Xie, Enze and Wang, Wenhai and Yu, Zhiding and Anandkumar, Anima and Alvarez, Jose M and Luo, Ping},
-  booktitle={NeurIPS},
-  year={2021}
-}
-```
-
-### MVTec AD
-
-```bibtex
-@inproceedings{bergmann2019mvtec,
-  title={MVTec AD -- A Comprehensive Real-World Dataset for Unsupervised Anomaly Detection},
-  author={Bergmann, Paul and Fauser, Michael and Sattlegger, David and Steger, Carsten},
-  booktitle={CVPR},
-  year={2019}
-}
-
-@article{bergmann2021mvtec,
-  title={The MVTec Anomaly Detection Dataset: A Comprehensive Real-World Dataset for Unsupervised Anomaly Detection},
-  author={Bergmann, Paul and Batzner, Kilian and Fauser, Michael and Sattlegger, David and Steger, Carsten},
-  journal={International Journal of Computer Vision},
-  year={2021}
-}
-```
-
----
-
-## License
-
-This project is licensed under the **Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License (CC BY-NC-SA 4.0)**, matching the MVTec AD dataset license.
-
-You are free to:
-- **Share**: Copy and redistribute the material in any medium or format
-- **Adapt**: Remix, transform, and build upon the material
-
-Under the following terms:
-- **Attribution**: You must give appropriate credit
-- **NonCommercial**: You may not use the material for commercial purposes
-- **ShareAlike**: If you remix, transform, or build upon the material, you must distribute your contributions under the same license
-
-See [LICENSE](LICENSE) for more details.
-
----
-
-## Acknowledgments
-
-This work builds upon the following excellent open-source projects:
-
-- [HRNet-Semantic-Segmentation](https://github.com/HRNet/HRNet-Semantic-Segmentation) - Official HRNet implementation
-- [SegFormer](https://github.com/NVlabs/SegFormer) - Official SegFormer implementation
-- [mmsegmentation](https://github.com/open-mmlab/mmsegmentation) - OpenMMLab Semantic Segmentation Toolbox
-- [MVTec AD Dataset](https://www.mvtec.com/company/research/datasets/mvtec-ad) - MVTec Anomaly Detection dataset
-
-Special thanks to the authors of the original papers for their groundbreaking contributions to semantic segmentation research.
-
----
-
-**Note**: This is a thesis project for academic purposes. For questions or issues, please open a GitHub issue or contact the author.
+## Tech Stack
+
+| Component | Technology |
+|-----------|-----------|
+| Deep Learning | PyTorch >= 2.0, Hugging Face Transformers |
+| Data Augmentation | Albumentations |
+| API | FastAPI + Uvicorn |
+| Containerization | Docker + NVIDIA Container Toolkit |
+| Benchmarking | thop (FLOPs), custom profiling |
+| Evaluation | scikit-learn, official MVTec toolkit |
+| Training Environment | Google Colab (GPU) |
