@@ -1,0 +1,7 @@
+# Abstract
+
+L'ispezione visiva automatica è un requisito centrale nella produzione industriale moderna: rilevare difetti in modo affidabile e localizzarli con precisione pixel-per-pixel consente interventi mirati e riduce i costi di rilavorazione. Questo lavoro confronta due architetture di segmentazione semantica, SegFormer-B2 (basato su Transformer) e HRNet-W48+OCR (basato su reti convoluzionali), su 13 categorie del benchmark MVTec Anomaly Detection, in condizioni controllate e identiche per entrambi i modelli.
+
+SegFormer-B2 ottiene un IoU medio di 0.712 contro 0.565 di HRNet-W48+OCR, dominando su quasi tutte le categorie esaminate con i margini più ampi sui difetti distribuiti o definiti da deviazioni da pattern globali (screw, pill, grid). L'unica inversione si registra su transistor, categoria con difetti localizzati e ben definiti che favoriscono il bias induttivo spaziale delle reti convoluzionali. Sul piano dell'efficienza, SegFormer-B2 raggiunge questi risultati con un modello sensibilmente più compatto e tempi di addestramento inferiori.
+
+I risultati indicano che le architetture Transformer, grazie al pre-addestramento su larga scala e alla capacità di modellare dipendenze a lungo raggio, si trasferiscono efficacemente al regime a basso numero di dati tipico dell'ispezione industriale, superando le CNN classiche sia in qualità di segmentazione sia in efficienza computazionale.

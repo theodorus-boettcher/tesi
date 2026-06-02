@@ -8,10 +8,23 @@ build/
 
 # Training outputs
 experiments/
+tesi_experiments/
 
 # Model weights
 pretrained/
 *.pth
+
+# English thesis draft (Italian submitted version kept in docs/)
+thesis/
+
+# Internal dev notes
+PLAN.md
+
+# Claude Code settings
+.claude/
+
+# Intermediate PDF drafts
+docs/thesis_full_draft.pdf
 
 # Datasets (large binary files)
 mvtec_ad/
